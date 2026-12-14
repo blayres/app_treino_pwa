@@ -20,11 +20,14 @@ function storage(): Storage | null {
   }
 }
 
-/** Call once at boot, before navigation reads the URL: remembers an invite link's code. */
-export function captureInviteFromUrl(): void {
-  if (typeof window === 'undefined') return;
+/**
+ * Call once at boot, before navigation reads the URL: remembers an invite
+ * link's code. Returns it (null when this visit is not an invite link).
+ */
+export function captureInviteFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
   const code = inviteCodeFromPath(window.location?.pathname ?? '');
-  if (!code) return;
+  if (!code) return null;
   try {
     storage()?.setItem(STORAGE_KEY, code);
   } catch {
@@ -32,6 +35,7 @@ export function captureInviteFromUrl(): void {
   }
   // /convite/... is not a screen: continue at the app root (login or home).
   window.history?.replaceState?.(null, '', '/');
+  return code;
 }
 
 export function peekPendingInvite(): string | null {

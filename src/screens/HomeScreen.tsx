@@ -21,10 +21,14 @@ import { SwitchViewButton } from '../components/SwitchViewButton';
 import { getCachedCoachCode, getCoachCode } from '../services/coachService';
 import { Skeleton } from '../components/Skeleton';
 import { useTourStore, useTourTarget } from '../store/useTourStore';
+import { maybeAutoShowInstallGuide } from '../services/installPrompt';
 import { getCachedWorkoutsByUser } from '../services/workoutService';
 import { scheduleOf, type Schedule } from '../utils/schedule';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'Home'>;
+
+/** The install guide opens after the "workout completed" toast had a moment on screen. */
+const INSTALL_GUIDE_DELAY_MS = 1200;
 
 export default function HomeScreen() {
   const navigation = useNavigation<Navigation>();
@@ -81,6 +85,8 @@ export default function HomeScreen() {
     }
     setShowWorkoutCompleted(true);
     setTimeout(() => setShowWorkoutCompleted(false), 3000);
+    // Moment of value: suggest installing (unless installed, postponed or turned off).
+    setTimeout(() => maybeAutoShowInstallGuide(), INSTALL_GUIDE_DELAY_MS);
   }, []);
 
   useEffect(() => {

@@ -9,6 +9,7 @@ jest.mock('../../src/services/tours', () => ({
 
 import { GuidedTour } from '../../src/components/GuidedTour';
 import { useTourStore, useTourTarget } from '../../src/store/useTourStore';
+import { useInstallStore } from '../../src/store/useInstallStore';
 
 /** A fake element on screen: the tour measures it. */
 const target = { measureInWindow: (cb: (...v: number[]) => void) => cb(20, 100, 200, 60) };
@@ -73,5 +74,56 @@ describe('GuidedTour', () => {
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'Pular' }));
     expect(useTourStore.getState()).toMatchObject({ active: null, seen: ['home'] });
+  });
+
+  it('ends with the optional install step where the app can be installed; "Ver como" opens the guide', async () => {
+    jest.useFakeTimers();
+    const realUserAgent = navigator.userAgent;
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+    });
+    try {
+      useTourStore.setState({ userId: 5, seen: [], active: null });
+      render(
+        <>
+          <Targets ids={['home.days', 'home.frequency']} />
+          <GuidedTour />
+        </>,
+      );
+      act(() => useTourStore.getState().startIfNew('home'));
+      await flush();
+      expect(screen.getByText('1 de 3')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+      await flush();
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+      await flush();
+      // Centred bubble, no element to point at.
+      expect(screen.getByText('Instale o app')).toBeTruthy();
+      expect(screen.getByText('3 de 3')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ver como' }));
+      expect(useTourStore.getState()).toMatchObject({ active: null, seen: ['home'] });
+      expect(useInstallStore.getState().guideSource).toBe('tour');
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: realUserAgent });
+      useInstallStore.setState({ guideSource: null });
+    }
+  });
+
+  it('no install step on a computer (nothing to install there)', async () => {
+    jest.useFakeTimers();
+    useTourStore.setState({ userId: 5, seen: [], active: null });
+    render(
+      <>
+        <Targets ids={['home.days', 'home.frequency']} />
+        <GuidedTour />
+      </>,
+    );
+    act(() => useTourStore.getState().startIfNew('home'));
+    await flush();
+    expect(screen.getByText('1 de 2')).toBeTruthy();
+    expect(screen.queryByText('Instale o app')).toBeNull();
   });
 });

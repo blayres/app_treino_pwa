@@ -54,7 +54,7 @@
       ]
     },
     {
-      "source": "/(favicon.png|apple-touch-icon.png|icon-512.png)",
+      "source": "/(favicon.png|apple-touch-icon.png|icon-512.png|icon-maskable-192.png|icon-maskable-512.png)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -77,6 +77,19 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
         }
       ]
     }

@@ -16,6 +16,8 @@ import { LogoBar } from '../components/LogoBar';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { getCachedMyCoach, getMyCoach, joinCoach, joinErrorKey } from '../services/coachService';
 import { useTourStore } from '../store/useTourStore';
+import { currentInstallEnvironment, openInstallGuide } from '../services/installPrompt';
+import { useInstallStore } from '../store/useInstallStore';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'Settings'>;
 
@@ -32,6 +34,9 @@ export default function SettingsScreen() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  // Already opened from the home screen icon: nothing to install.
+  const installedNow = useInstallStore((s) => s.installedNow);
+  const showInstallItem = !installedNow && currentInstallEnvironment().case !== 'installed';
 
   useEffect(() => {
     getCurrentUserEmail().then(setEmail).catch(() => setEmail(''));
@@ -141,6 +146,19 @@ export default function SettingsScreen() {
             </View>
             <Text style={styles.chevron}>›</Text>
           </Pressable>
+          {showInstallItem && (
+            <Pressable
+              onPress={() => openInstallGuide('settings')}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.actionRow, pressed && styles.buttonPressed]}
+            >
+              <View style={styles.actionText}>
+                <Text style={styles.actionLabel}>{t.installSettingsLabel}</Text>
+                <Text style={styles.actionDesc}>{t.installSettingsDesc}</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          )}
         </View>
 
         <View style={styles.card}>

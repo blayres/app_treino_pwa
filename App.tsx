@@ -38,6 +38,10 @@ import { useTourStore } from './src/store/useTourStore';
 import { backendMode } from './src/services/backendMode';
 import { supabase } from './src/services/supabaseClient';
 import { AlertHost } from './src/components/AlertHost';
+import { InstallGuideHost } from './src/components/InstallGuide';
+import { InstallInviteBanner } from './src/components/InstallInviteBanner';
+import { initInstallPrompt } from './src/services/installPrompt';
+import { registerServiceWorker } from './src/services/serviceWorker';
 import { ForgottenWorkoutHost } from './src/components/ForgottenWorkoutHost';
 
 // Non-critical screens — code-split, preloaded right after the first paint
@@ -65,7 +69,11 @@ export type { RootStackParamList } from './src/navigation/types';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 // Invite link (/convite/CODE): keep the code until the user is signed in.
-captureInviteFromUrl();
+const openedFromInvite = captureInviteFromUrl() !== null;
+
+// Install guide: catch Android's beforeinstallprompt before React mounts.
+initInstallPrompt();
+registerServiceWorker();
 
 export default function App() {
   const scheme = useColorScheme();
@@ -388,6 +396,8 @@ export default function App() {
       />
       <ForgottenWorkoutHost enabled={authStatus === 'authenticated' && navigationReady && !needsOnboarding} />
       {authStatus === 'authenticated' && <GuidedTour />}
+      <InstallGuideHost />
+      <InstallInviteBanner fromInvite={openedFromInvite} />
       <AlertHost />
     </NavigationContainer>
   );
