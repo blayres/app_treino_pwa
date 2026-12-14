@@ -38,6 +38,10 @@ import { useTourStore } from './src/store/useTourStore';
 import { backendMode } from './src/services/backendMode';
 import { supabase } from './src/services/supabaseClient';
 import { AlertHost } from './src/components/AlertHost';
+import { InstallGuideHost } from './src/components/InstallGuide';
+import { InstallInviteBanner } from './src/components/InstallInviteBanner';
+import { initInstallPrompt } from './src/services/installPrompt';
+import { registerServiceWorker } from './src/services/serviceWorker';
 import { ForgottenWorkoutHost } from './src/components/ForgottenWorkoutHost';
 
 // Non-critical screens — code-split, preloaded right after the first paint
@@ -65,7 +69,11 @@ export type { RootStackParamList } from './src/navigation/types';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 // Invite link (/convite/CODE): keep the code until the user is signed in.
-captureInviteFromUrl();
+const openedFromInvite = captureInviteFromUrl() !== null;
+
+// Install guide: catch Android's beforeinstallprompt before React mounts.
+initInstallPrompt();
+registerServiceWorker();
 
 export default function App() {
   const scheme = useColorScheme();
@@ -82,6 +90,8 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<'loading' | 'authenticated' | 'unauthenticated'>('loading');
   const [restoredWorkoutId, setRestoredWorkoutId] = useState<number | null>(null);
   const [navigationReady, setNavigationReady] = useState(false);
+  // The invite install banner only stays on the first screen.
+  const [navigatedOnce, setNavigatedOnce] = useState(false);
   const lastAuthUserIdRef = React.useRef<string | null>(null);
   const didRestoreWorkoutRouteRef = React.useRef(false);
   const didOnboardingRedirectRef = React.useRef(false);
@@ -305,7 +315,10 @@ export default function App() {
     <NavigationContainer
       ref={navigationRef}
       onReady={() => setNavigationReady(true)}
-      onStateChange={redirectIfOnboardingNotNeeded}
+      onStateChange={() => {
+        setNavigatedOnce(true);
+        redirectIfOnboardingNotNeeded();
+      }}
       linking={{
         prefixes: [],
         config: {
@@ -388,6 +401,8 @@ export default function App() {
       />
       <ForgottenWorkoutHost enabled={authStatus === 'authenticated' && navigationReady && !needsOnboarding} />
       {authStatus === 'authenticated' && <GuidedTour />}
+      <InstallGuideHost />
+      <InstallInviteBanner fromInvite={openedFromInvite} hidden={navigatedOnce} />
       <AlertHost />
     </NavigationContainer>
   );

@@ -2,10 +2,17 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useI18n } from '../i18n';
 import { colors, shadows, spacing, typography } from '../theme';
-import { availableSteps, nextAvailableStep, TOURS } from '../services/tours';
+import { availableSteps, nextAvailableStep, TOURS, type TourStep } from '../services/tours';
+import { canSuggestInstallGuide, openInstallGuide, snoozeInstallGuide } from '../services/installPrompt';
 import { getTourTarget, hasTourTarget, useTourStore } from '../store/useTourStore';
 
 type Rect = { x: number; y: number; width: number; height: number };
+
+/** Target on screen, or (no target) the step's action applies here. */
+function stepAvailable(step: TourStep): boolean {
+  if (step.target) return hasTourTarget(step.target);
+  return step.action === 'install' ? canSuggestInstallGuide() : false;
+}
 
 const PAD = 6;
 const GAP = 12;
@@ -67,14 +74,16 @@ export function GuidedTour() {
   const goTo = useCallback(
     async (from: number) => {
       if (!active) return;
-      const next = nextAvailableStep(TOURS[active], from, hasTourTarget);
+      const next = nextAvailableStep(TOURS[active], from, stepAvailable);
       if (next < 0) {
         finish();
         return;
       }
       setRect(null);
       setIndex(next);
-      const measured = await measureTarget(TOURS[active][next].target, screenHRef.current);
+      const target = TOURS[active][next].target;
+      if (!target) return; // centred bubble, nothing to measure
+      const measured = await measureTarget(target, screenHRef.current);
       if (measured) setRect(measured);
       else void goTo(next + 1); // vanished meanwhile
     },
@@ -90,9 +99,20 @@ export function GuidedTour() {
   if (!active || index < 0) return null;
 
   const step = steps[index];
-  const shown = availableSteps(steps, hasTourTarget);
+  const shown = availableSteps(steps, stepAvailable);
   const position = Math.max(1, shown.indexOf(index) + 1);
-  const isLast = nextAvailableStep(steps, index + 1, hasTourTarget) < 0;
+  const isLast = nextAvailableStep(steps, index + 1, stepAvailable) < 0;
+  const centred = !step.target;
+  const runAction = () => {
+    finish();
+    if (step.action === 'install') openInstallGuide('tour');
+  };
+  // "Agora não" on the install step postpones it like the guide's own button.
+  const declineAction = () => {
+    if (step.action === 'install') snoozeInstallGuide();
+    if (isLast) finish();
+    else void goTo(index + 1);
+  };
 
   const hole = rect && {
     left: Math.max(0, rect.x - PAD),
@@ -128,21 +148,28 @@ export function GuidedTour() {
           <View style={[styles.dim, StyleSheet.absoluteFill]} />
         )}
 
-        {rect && (
+        {(rect || centred) && (
           <View style={[styles.tip, { width: tipWidth, left: tipLeft }, tipPosition]} accessibilityLiveRegion="polite">
             <Text style={styles.counter}>{t.tourStep(position, shown.length)}</Text>
             <Text style={styles.title} accessibilityRole="header">{t[step.title]}</Text>
             <Text style={styles.text}>{t[step.text]}</Text>
             <View style={styles.actions}>
-              <Pressable onPress={finish} accessibilityRole="button" hitSlop={8} style={styles.skip}>
-                <Text style={styles.skipLabel}>{t.tourSkip}</Text>
+              <Pressable
+                onPress={step.action ? declineAction : finish}
+                accessibilityRole="button"
+                hitSlop={8}
+                style={styles.skip}
+              >
+                <Text style={styles.skipLabel}>{step.action ? t.installNotNow : t.tourSkip}</Text>
               </Pressable>
               <Pressable
-                onPress={() => (isLast ? finish() : void goTo(index + 1))}
+                onPress={step.action ? runAction : () => (isLast ? finish() : void goTo(index + 1))}
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.next, pressed && styles.pressed]}
               >
-                <Text style={styles.nextLabel}>{isLast ? t.tourDone : t.tourNext}</Text>
+                <Text style={styles.nextLabel}>
+                  {step.action ? t.tourInstallAction : isLast ? t.tourDone : t.tourNext}
+                </Text>
               </Pressable>
             </View>
           </View>

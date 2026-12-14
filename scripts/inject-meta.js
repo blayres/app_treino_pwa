@@ -18,12 +18,16 @@ fs.readdirSync(publicDir).forEach(file => {
 });
 
 // Web icons are small, pre-sized copies of assets/favicon.png (the 1.8k px
-// original stays for native app icons): favicon/splash 192, iOS 180, PWA 512.
+// original stays for native app icons): favicon/splash 192, iOS 180, PWA 512,
+// Android maskable 192/512.
 const iconsDir = path.join(assetsDir, 'icons');
 for (const [source, target] of [
   ['icon-192.png', 'favicon.png'],
   ['icon-180.png', 'apple-touch-icon.png'],
   ['icon-512.png', 'icon-512.png'],
+  // Android crops "maskable" icons into its shape (scripts/generateMaskableIcon.swift).
+  ['icon-maskable-192.png', 'icon-maskable-192.png'],
+  ['icon-maskable-512.png', 'icon-maskable-512.png'],
 ]) {
   fs.copyFileSync(path.join(iconsDir, source), path.join(distDir, target));
   console.log(`📦 ${target} (de assets/icons/${source})`);
@@ -64,10 +68,11 @@ const metaTags = `
     <meta name="theme-color" content="#F8F8F2">
     <meta name="background-color" content="#F8F8F2">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="${appShortName}">
     <link rel="icon" type="image/png" href="${appIcon}">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="preload" as="image" href="${appIcon}" fetchpriority="high">${logoPreloadTag}
     <link rel="manifest" href="/manifest.json">${splashTags}
     <script src="/launch-offset.js"></script>`;

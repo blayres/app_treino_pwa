@@ -21,16 +21,21 @@ import { SwitchViewButton } from '../components/SwitchViewButton';
 import { getCachedCoachCode, getCoachCode } from '../services/coachService';
 import { Skeleton } from '../components/Skeleton';
 import { useTourStore, useTourTarget } from '../store/useTourStore';
+import { maybeAutoShowInstallGuide } from '../services/installPrompt';
 import { getCachedWorkoutsByUser } from '../services/workoutService';
 import { scheduleOf, type Schedule } from '../utils/schedule';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'Home'>;
+
+/** The install guide opens after the "workout completed" toast had a moment on screen. */
+const INSTALL_GUIDE_DELAY_MS = 1200;
 
 export default function HomeScreen() {
   const navigation = useNavigation<Navigation>();
   const currentUser = useAppStore(state => state.currentUser);
   const calendarRef = useRef<{ refresh: () => void }>(null);
   const hasFocusedOnceRef = useRef(false);
+  const installTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [checkInLabel, setCheckInLabel] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [showWorkoutCompleted, setShowWorkoutCompleted] = useState(false);
@@ -81,7 +86,15 @@ export default function HomeScreen() {
     }
     setShowWorkoutCompleted(true);
     setTimeout(() => setShowWorkoutCompleted(false), 3000);
-  }, []);
+    // Moment of value: suggest installing (unless installed, postponed or turned off),
+    // only if the user is still on Home by then.
+    clearTimeout(installTimerRef.current);
+    installTimerRef.current = setTimeout(() => {
+      if (navigation.isFocused()) maybeAutoShowInstallGuide();
+    }, INSTALL_GUIDE_DELAY_MS);
+  }, [navigation]);
+
+  useEffect(() => () => clearTimeout(installTimerRef.current), []);
 
   useEffect(() => {
     // Also covers finishing a forgotten workout from the prompt while on Home.

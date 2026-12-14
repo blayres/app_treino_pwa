@@ -16,7 +16,7 @@ import {
 import { useTourStore } from '../src/store/useTourStore';
 
 const steps = TOURS.home;
-const only = (...ids: string[]) => (id: string) => ids.includes(id);
+const only = (...ids: string[]) => (step: { target: string | null }) => step.target !== null && ids.includes(step.target);
 
 describe('tour steps', () => {
   it('skips steps whose target is not on screen', () => {

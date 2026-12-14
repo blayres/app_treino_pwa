@@ -5,6 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { useAppStore } from '../store/useAppStore';
+import { copyText } from '../utils/clipboard';
 import { showAlert } from '../store/useDialogStore';
 import { useI18n } from '../i18n';
 import { layout } from '../theme';
@@ -114,12 +115,8 @@ export default function CoachScreen() {
   };
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      showAlert('', t.linkCopied);
-    } catch {
-      showAlert('', link);
-    }
+    // Not copied (blocked clipboard): show the link to copy by hand.
+    showAlert('', (await copyText(link)) ? t.linkCopied : link);
   };
 
   const handleShare = async () => {

@@ -18,6 +18,7 @@ export const navigation = {
   replace: jest.fn(),
   setOptions: jest.fn(),
   canGoBack: jest.fn(() => true),
+  isFocused: jest.fn(() => true),
   addListener: jest.fn(() => () => {}),
 };
 
