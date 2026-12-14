@@ -18,11 +18,13 @@ function setBrowser(userAgent: string, standalone = false) {
 function load() {
   let mod!: typeof import('../src/services/installPrompt');
   let store!: typeof import('../src/store/useInstallStore');
+  let tour!: typeof import('../src/store/useTourStore');
   jest.isolateModules(() => {
     mod = require('../src/services/installPrompt');
     store = require('../src/store/useInstallStore');
+    tour = require('../src/store/useTourStore');
   });
-  return { ...mod, useInstallStore: store.useInstallStore };
+  return { ...mod, useInstallStore: store.useInstallStore, useTourStore: tour.useTourStore };
 }
 
 function captureEvents() {
@@ -127,6 +129,25 @@ describe('when the guide opens by itself', () => {
     expect(svc.maybeAutoShowInstallGuide(now + 7 * 86400000)).toBe(true);
   });
 
+  it('not over the guided tour or a guide already open', () => {
+    const svc = load();
+    svc.useTourStore.setState({ active: 'home' });
+    expect(svc.maybeAutoShowInstallGuide()).toBe(false);
+    svc.useTourStore.setState({ active: null });
+    expect(svc.maybeAutoShowInstallGuide()).toBe(true);
+    // Already open: not reopened over itself.
+    expect(svc.maybeAutoShowInstallGuide()).toBe(false);
+  });
+
+  it('the tour suggests it only where it applies and it was not turned off', () => {
+    const svc = load();
+    expect(svc.canSuggestInstallGuide('iosSafari')).toBe(true);
+    expect(svc.canSuggestInstallGuide('desktop')).toBe(false);
+    expect(svc.canSuggestInstallGuide('installed')).toBe(false);
+    svc.neverShowInstallGuide();
+    expect(svc.canSuggestInstallGuide('iosSafari')).toBe(false);
+  });
+
   it('never after "Não mostrar mais"', () => {
     const svc = load();
     svc.neverShowInstallGuide();
@@ -146,6 +167,30 @@ describe('when the guide opens by itself', () => {
 });
 
 describe('app link to copy', () => {
+  it('keeps the invite even when storage is blocked (some in-app browsers)', () => {
+    window.history.replaceState(null, '', '/convite/XYZ789');
+    let svc!: ReturnType<typeof load>;
+    let invite!: typeof import('../src/services/coachInvite');
+    const setItem = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const getItem = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      jest.isolateModules(() => {
+        invite = require('../src/services/coachInvite');
+        svc = require('../src/services/installPrompt');
+      });
+      expect(invite.captureInviteFromUrl()).toBe('XYZ789');
+      expect(window.location.pathname).toBe('/');
+      expect(svc.shareableAppUrl()).toBe(`${window.location.origin}/convite/XYZ789`);
+    } finally {
+      setItem.mockRestore();
+      getItem.mockRestore();
+    }
+  });
+
   it('keeps a pending coach invite (the in-app browser storage is not Safari\'s)', () => {
     const svc = load();
     expect(svc.shareableAppUrl()).toBe(`${window.location.origin}/`);

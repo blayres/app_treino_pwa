@@ -90,6 +90,8 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<'loading' | 'authenticated' | 'unauthenticated'>('loading');
   const [restoredWorkoutId, setRestoredWorkoutId] = useState<number | null>(null);
   const [navigationReady, setNavigationReady] = useState(false);
+  // The invite install banner only stays on the first screen.
+  const [navigatedOnce, setNavigatedOnce] = useState(false);
   const lastAuthUserIdRef = React.useRef<string | null>(null);
   const didRestoreWorkoutRouteRef = React.useRef(false);
   const didOnboardingRedirectRef = React.useRef(false);
@@ -313,7 +315,10 @@ export default function App() {
     <NavigationContainer
       ref={navigationRef}
       onReady={() => setNavigationReady(true)}
-      onStateChange={redirectIfOnboardingNotNeeded}
+      onStateChange={() => {
+        setNavigatedOnce(true);
+        redirectIfOnboardingNotNeeded();
+      }}
       linking={{
         prefixes: [],
         config: {
@@ -397,7 +402,7 @@ export default function App() {
       <ForgottenWorkoutHost enabled={authStatus === 'authenticated' && navigationReady && !needsOnboarding} />
       {authStatus === 'authenticated' && <GuidedTour />}
       <InstallGuideHost />
-      <InstallInviteBanner fromInvite={openedFromInvite} />
+      <InstallInviteBanner fromInvite={openedFromInvite} hidden={navigatedOnce} />
       <AlertHost />
     </NavigationContainer>
   );

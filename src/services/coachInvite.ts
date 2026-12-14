@@ -5,6 +5,8 @@
  */
 const STORAGE_KEY = 'pendingCoachInvite';
 const INVITE_PATH = /^\/convite\/([A-Za-z0-9]{4,12})\/?$/;
+/** Also kept for this visit, when storage is blocked (some in-app browsers). */
+let memoryInvite: string | null = null;
 
 /** Code from an invite path, uppercased; null for any other path. */
 export function inviteCodeFromPath(pathname: string): string | null {
@@ -29,8 +31,11 @@ export function captureInviteFromUrl(): string | null {
   const code = inviteCodeFromPath(window.location?.pathname ?? '');
   if (!code) return null;
   try {
-    storage()?.setItem(STORAGE_KEY, code);
+    const store = storage();
+    if (store) store.setItem(STORAGE_KEY, code);
+    else memoryInvite = code;
   } catch {
+    memoryInvite = code;
     // Private mode: the invite can still be entered by hand in Settings.
   }
   // /convite/... is not a screen: continue at the app root (login or home).
@@ -40,13 +45,14 @@ export function captureInviteFromUrl(): string | null {
 
 export function peekPendingInvite(): string | null {
   try {
-    return storage()?.getItem(STORAGE_KEY) ?? null;
+    return storage()?.getItem(STORAGE_KEY) ?? memoryInvite;
   } catch {
-    return null;
+    return memoryInvite;
   }
 }
 
 export function clearPendingInvite(): void {
+  memoryInvite = null;
   try {
     storage()?.removeItem(STORAGE_KEY);
   } catch {

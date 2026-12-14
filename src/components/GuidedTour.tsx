@@ -3,7 +3,7 @@ import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View
 import { useI18n } from '../i18n';
 import { colors, shadows, spacing, typography } from '../theme';
 import { availableSteps, nextAvailableStep, TOURS, type TourStep } from '../services/tours';
-import { canShowInstallGuide, openInstallGuide } from '../services/installPrompt';
+import { canSuggestInstallGuide, openInstallGuide, snoozeInstallGuide } from '../services/installPrompt';
 import { getTourTarget, hasTourTarget, useTourStore } from '../store/useTourStore';
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -11,7 +11,7 @@ type Rect = { x: number; y: number; width: number; height: number };
 /** Target on screen, or (no target) the step's action applies here. */
 function stepAvailable(step: TourStep): boolean {
   if (step.target) return hasTourTarget(step.target);
-  return step.action === 'install' ? canShowInstallGuide() : false;
+  return step.action === 'install' ? canSuggestInstallGuide() : false;
 }
 
 const PAD = 6;
@@ -107,6 +107,12 @@ export function GuidedTour() {
     finish();
     if (step.action === 'install') openInstallGuide('tour');
   };
+  // "Agora não" on the install step postpones it like the guide's own button.
+  const declineAction = () => {
+    if (step.action === 'install') snoozeInstallGuide();
+    if (isLast) finish();
+    else void goTo(index + 1);
+  };
 
   const hole = rect && {
     left: Math.max(0, rect.x - PAD),
@@ -149,7 +155,7 @@ export function GuidedTour() {
             <Text style={styles.text}>{t[step.text]}</Text>
             <View style={styles.actions}>
               <Pressable
-                onPress={step.action && !isLast ? () => void goTo(index + 1) : finish}
+                onPress={step.action ? declineAction : finish}
                 accessibilityRole="button"
                 hitSlop={8}
                 style={styles.skip}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ViewStyle } from 'react-native';
 import { useI18n } from '../i18n';
 import { colors, minTouchSize, spacing, typography } from '../theme';
@@ -6,7 +6,7 @@ import { BottomSheet } from './BottomSheet';
 import { ActionButton } from './ActionButton';
 import { AddToHomeIcon, ArrowDownIcon, CopyIcon, ShareIcon } from './InstallIcons';
 import { showAlert } from '../store/useDialogStore';
-import { useInstallStore } from '../store/useInstallStore';
+import { useInstallStore, type InstallGuideSource } from '../store/useInstallStore';
 import {
   closeInstallGuide,
   copyAppLink,
@@ -30,30 +30,37 @@ export function InstallGuideHost() {
   const source = useInstallStore((s) => s.guideSource);
   const promptAvailable = useInstallStore((s) => s.promptAvailable);
   const installedNow = useInstallStore((s) => s.installedNow);
+  // While the sheet slides out (source already null), keep showing what it showed.
+  const lastSourceRef = useRef<InstallGuideSource>('settings');
+  if (source) lastSourceRef.current = source;
+  const shownSource = source ?? lastSourceRef.current;
   // Re-read at each opening and when Android's prompt arrives or is used (button ↔ menu steps).
-  const env = useMemo(() => currentInstallEnvironment(), [source, promptAvailable, installedNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const env = useMemo(() => currentInstallEnvironment(), [shownSource, source !== null, promptAvailable, installedNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownEnvRef = useRef(env);
+  if (source) shownEnvRef.current = env;
+  const shownEnv = source ? env : shownEnvRef.current;
 
   useEffect(() => {
     if (source) trackInstallEvent('guia_instalacao_exibido', { case: env.case, source });
     // Once per opening, with the case seen at that moment.
   }, [source]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Installed while the guide was open (appinstalled closes it): confirm.
+  // Just installed (appinstalled, from our button or the browser menu): confirm once.
   useEffect(() => {
-    if (installedNow) showAlert('', t.installDone);
-  }, [installedNow, t]);
+    if (installedNow) showAlert('', useI18n.getState().t.installDone);
+  }, [installedNow]);
 
   // Opened by itself (after a workout): closing means "Agora não".
-  const automatic = source === 'workout';
+  const automatic = shownSource === 'workout';
   const close = () => {
-    if (automatic) snoozeInstallGuide();
+    if (source === 'workout') snoozeInstallGuide();
     closeInstallGuide();
   };
 
   return (
     <BottomSheet visible={source !== null} onClose={close} sheetStyle={styles.sheet}>
       <ScrollView contentContainerStyle={styles.content}>
-        <InstallGuideContent env={env} promptAvailable={promptAvailable} onInstalled={closeInstallGuide} />
+        <InstallGuideContent env={shownEnv} promptAvailable={promptAvailable} onInstalled={closeInstallGuide} />
         {automatic ? (
           <View style={styles.footer}>
             <ActionButton label={t.installNotNow} variant="secondary" onPress={close} />
@@ -74,7 +81,7 @@ export function InstallGuideHost() {
           </View>
         )}
         {/* iPhone Safari: its bar (Share / ⋯) is right under this sheet. */}
-        {env.case === 'iosSafari' && !env.tablet && (
+        {shownEnv.case === 'iosSafari' && !shownEnv.tablet && (
           <View style={styles.arrowRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Text style={styles.arrowHint}>{t.installArrowHint}</Text>
             <View style={styles.arrow}>

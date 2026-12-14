@@ -35,6 +35,7 @@ export default function HomeScreen() {
   const currentUser = useAppStore(state => state.currentUser);
   const calendarRef = useRef<{ refresh: () => void }>(null);
   const hasFocusedOnceRef = useRef(false);
+  const installTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [checkInLabel, setCheckInLabel] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [showWorkoutCompleted, setShowWorkoutCompleted] = useState(false);
@@ -85,9 +86,15 @@ export default function HomeScreen() {
     }
     setShowWorkoutCompleted(true);
     setTimeout(() => setShowWorkoutCompleted(false), 3000);
-    // Moment of value: suggest installing (unless installed, postponed or turned off).
-    setTimeout(() => maybeAutoShowInstallGuide(), INSTALL_GUIDE_DELAY_MS);
-  }, []);
+    // Moment of value: suggest installing (unless installed, postponed or turned off),
+    // only if the user is still on Home by then.
+    clearTimeout(installTimerRef.current);
+    installTimerRef.current = setTimeout(() => {
+      if (navigation.isFocused()) maybeAutoShowInstallGuide();
+    }, INSTALL_GUIDE_DELAY_MS);
+  }, [navigation]);
+
+  useEffect(() => () => clearTimeout(installTimerRef.current), []);
 
   useEffect(() => {
     // Also covers finishing a forgotten workout from the prompt while on Home.

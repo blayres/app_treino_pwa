@@ -19,6 +19,7 @@ import {
 } from '../utils/installEnvironment';
 import { peekPendingInvite } from './coachInvite';
 import { useInstallStore, type InstallGuideSource } from '../store/useInstallStore';
+import { useTourStore } from '../store/useTourStore';
 
 export type { InstallGuideSource };
 
@@ -171,15 +172,21 @@ export function closeInstallGuide(): void {
 
 /** After a finished workout: opens the guide if it applies and wasn't postponed. */
 export function maybeAutoShowInstallGuide(now = Date.now()): boolean {
+  // Never over another guide or the guided tour.
+  if (useInstallStore.getState().guideSource || useTourStore.getState().active) return false;
   const { case: installCase } = currentInstallEnvironment();
   if (!shouldAutoShowInstallGuide(installCase, readInstallPrefs(), now)) return false;
   openInstallGuide('workout');
   return true;
 }
 
-/** Whether the guide has something to teach here (not installed, not a computer without prompt). */
-export function canShowInstallGuide(installCase: InstallCase = currentInstallEnvironment().case): boolean {
-  return installCase !== 'installed' && installCase !== 'desktop';
+/**
+ * Whether the guide may be suggested (tour step): not installed, not turned
+ * off, not on a computer (by decision: at most the Settings item there, which
+ * still offers Chrome/Edge's install button when available).
+ */
+export function canSuggestInstallGuide(installCase: InstallCase = currentInstallEnvironment().case): boolean {
+  return installCase !== 'installed' && installCase !== 'desktop' && !readInstallPrefs().never;
 }
 
 /**

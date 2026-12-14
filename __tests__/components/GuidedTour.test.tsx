@@ -126,4 +126,47 @@ describe('GuidedTour', () => {
     expect(screen.getByText('1 de 2')).toBeTruthy();
     expect(screen.queryByText('Instale o app')).toBeNull();
   });
+
+  it('install step: "Agora não" postpones the guide; not shown after "Não mostrar mais"', async () => {
+    jest.useFakeTimers();
+    const realUserAgent = navigator.userAgent;
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+    });
+    try {
+      useTourStore.setState({ userId: 5, seen: [], active: null });
+      const { unmount } = render(
+        <>
+          <Targets ids={['home.days', 'home.frequency']} />
+          <GuidedTour />
+        </>,
+      );
+      act(() => useTourStore.getState().startIfNew('home'));
+      await flush();
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+      await flush();
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+      await flush();
+      fireEvent.click(screen.getByRole('button', { name: 'Agora não' }));
+      expect(JSON.parse(localStorage.getItem('installGuidePrefs') ?? '{}').snoozedAt).toEqual(expect.any(Number));
+      expect(useTourStore.getState().active).toBeNull();
+      unmount();
+
+      localStorage.setItem('installGuidePrefs', JSON.stringify({ snoozedAt: null, never: true }));
+      useTourStore.setState({ userId: 5, seen: [], active: null });
+      render(
+        <>
+          <Targets ids={['home.days', 'home.frequency']} />
+          <GuidedTour />
+        </>,
+      );
+      act(() => useTourStore.getState().startIfNew('home'));
+      await flush();
+      expect(screen.getByText('1 de 2')).toBeTruthy();
+    } finally {
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: realUserAgent });
+      localStorage.removeItem('installGuidePrefs');
+    }
+  });
 });

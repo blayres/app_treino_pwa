@@ -29,7 +29,9 @@ self.addEventListener('fetch', (event) => {
       try {
         const response = await fetch(request);
         // Every route serves index.html (vercel.json rewrite): keep the latest one.
-        if (response.ok && response.type === 'basic' && !response.redirected) {
+        const html = (response.headers.get('content-type') || '').includes('text/html');
+        // Only the app's HTML (not /robots.txt, /manifest.json… opened in a tab).
+        if (response.ok && html && response.type === 'basic' && !response.redirected) {
           const copy = response.clone();
           event.waitUntil(caches.open(CACHE).then((cache) => cache.put('/', copy)).catch(() => {}));
         }

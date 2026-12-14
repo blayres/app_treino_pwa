@@ -1,10 +1,11 @@
 import React from 'react';
+import { colors } from '../theme';
 import { StrokeIcon } from './StrokeIcon';
 
 type Props = { size?: number; color?: string };
 
 /** iOS "Share": box with an arrow going up (as in Safari's bar). */
-export function ShareIcon({ size = 20, color = '#556B2F' }: Props) {
+export function ShareIcon({ size = 20, color = colors.olive }: Props) {
   return (
     <StrokeIcon size={size} color={color}>
       <path d="M12 3v12" />
@@ -15,7 +16,7 @@ export function ShareIcon({ size = 20, color = '#556B2F' }: Props) {
 }
 
 /** "Add to Home Screen": plus inside a rounded square (as in the iOS share sheet). */
-export function AddToHomeIcon({ size = 20, color = '#556B2F' }: Props) {
+export function AddToHomeIcon({ size = 20, color = colors.olive }: Props) {
   return (
     <StrokeIcon size={size} color={color}>
       <rect x="4" y="4" width="16" height="16" rx="4" />
@@ -25,7 +26,7 @@ export function AddToHomeIcon({ size = 20, color = '#556B2F' }: Props) {
 }
 
 /** Copy: two overlapping sheets. */
-export function CopyIcon({ size = 20, color = '#556B2F' }: Props) {
+export function CopyIcon({ size = 20, color = colors.olive }: Props) {
   return (
     <StrokeIcon size={size} color={color}>
       <rect x="9" y="9" width="11" height="11" rx="2" />
@@ -35,7 +36,7 @@ export function CopyIcon({ size = 20, color = '#556B2F' }: Props) {
 }
 
 /** Arrow pointing down (to Safari's bottom bar). */
-export function ArrowDownIcon({ size = 20, color = '#556B2F' }: Props) {
+export function ArrowDownIcon({ size = 20, color = colors.olive }: Props) {
   return (
     <StrokeIcon size={size} color={color} strokeWidth={2}>
       <path d="M12 4v15" />

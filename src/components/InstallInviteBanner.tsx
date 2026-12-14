@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useI18n } from '../i18n';
 import { colors, minTouchSize, shadows, spacing, typography } from '../theme';
+import { ActionButton } from './ActionButton';
 import {
   copyAppLink,
   currentInstallEnvironment,
@@ -13,14 +14,17 @@ import {
 type Props = {
   /** This visit started from a coach invite link (/convite/CODE). */
   fromInvite: boolean;
+  /** Hidden for good once the user moves on (first navigation, e.g. after login). */
+  hidden: boolean;
 };
 
 /**
  * Light, non-blocking notice for students who open the coach's invite inside
  * Instagram/WhatsApp/…: installing needs the real browser. Shown right away
- * (even before login), dismissible, never covers the screen.
+ * on the first screen (even before login), dismissible, gone after the first
+ * navigation so it doesn't keep covering the top of other screens.
  */
-export function InstallInviteBanner({ fromInvite }: Props) {
+export function InstallInviteBanner({ fromInvite, hidden }: Props) {
   const { t } = useI18n();
   const [visible] = useState(
     () => fromInvite && currentInstallEnvironment().case === 'inApp' && !readInstallPrefs().never,
@@ -32,7 +36,7 @@ export function InstallInviteBanner({ fromInvite }: Props) {
     if (visible) trackInstallEvent('guia_instalacao_exibido', { case: 'inApp', source: 'invite_banner' });
   }, [visible]);
 
-  if (!visible || dismissed) return null;
+  if (!visible || dismissed || hidden) return null;
 
   return (
     <View style={styles.banner} role="region" aria-label={t.installInAppTitle}>
@@ -48,20 +52,11 @@ export function InstallInviteBanner({ fromInvite }: Props) {
         </Pressable>
       </View>
       <View style={styles.actions}>
-        <Pressable
+        <ActionButton
+          label={copied ? `✓ ${t.installLinkCopied}` : t.installCopyLink}
           onPress={async () => setCopied(await copyAppLink('inApp'))}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-        >
-          <Text style={styles.primaryLabel}>{copied ? `✓ ${t.installLinkCopied}` : t.installCopyLink}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => openInstallGuide('invite')}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
-        >
-          <Text style={styles.secondaryLabel}>{t.installBannerHow}</Text>
-        </Pressable>
+        />
+        <ActionButton label={t.installBannerHow} variant="secondary" onPress={() => openInstallGuide('invite')} />
       </View>
       {copied === false && <Text style={styles.failed}>{t.installCopyFailed}</Text>}
     </View>
@@ -96,27 +91,5 @@ const styles = StyleSheet.create({
   },
   closeLabel: { fontSize: 22, lineHeight: 22, color: colors.textSecondary },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  primary: {
-    flex: 1,
-    minHeight: minTouchSize,
-    borderRadius: 999,
-    backgroundColor: colors.olive,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  primaryLabel: { fontSize: 14, fontWeight: '600', color: colors.textPrimaryDark, textAlign: 'center' },
-  secondary: {
-    flex: 1,
-    minHeight: minTouchSize,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.olive,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  secondaryLabel: { fontSize: 14, fontWeight: '600', color: colors.olive, textAlign: 'center' },
   failed: { ...typography.caption, color: colors.danger, marginTop: spacing.xs },
-  pressed: { opacity: 0.8 },
 });
